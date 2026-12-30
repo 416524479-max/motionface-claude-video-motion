@@ -1,266 +1,303 @@
+
 import React from 'react';
-import {AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, staticFile, useCurrentFrame} from 'remotion';
 
-const INK = '#3a3128';
-const CREAM = '#f7f1e3';
-const ORANGE = '#e07856';
-const TEAL = '#7fc8bc';
-const PURPLE = '#6b5ca5';
-const font = '"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';
-const hand = '"Comic Sans MS","Noto Sans CJK SC",cursive';
+// ---------- helpers ----------
+const clamp=(v:number,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const lerp=(a:number,b:number,p:number)=>a+(b-a)*p;
+const ease=(p:number)=>p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+const out=(p:number)=>1-Math.pow(1-p,3);
+const seg=(t:number,a:number,b:number,e=ease)=>e(clamp((t-a)/(b-a)));
+const pop=(t:number,a:number)=>{const p=clamp((t-a)/0.35);return p<0.6?lerp(0,1.25,p/0.6):p<0.85?lerp(1.25,0.95,(p-0.6)/0.25):lerp(0.95,1,(p-0.85)/0.15);};
+const keys=(t:number,ks:[number,number][])=>{if(t<=ks[0][0])return ks[0][1];for(let i=1;i<ks.length;i++){if(t<=ks[i][0]){const p=ease(clamp((t-ks[i-1][0])/(ks[i][0]-ks[i-1][0])));return lerp(ks[i-1][1],ks[i][1],p);}}return ks[ks.length-1][1];};
+const INK='#2b2620',CREAM='#f6f0df',RED='#c8503c';
+const FONT='"PingFang SC","Microsoft YaHei",sans-serif';
+const HAND='"Comic Sans MS","PingFang SC",cursive';
 
-const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-const seg = (f: number, a: number, b: number) =>
-  interpolate(f, [a, b], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)});
+// ---------- material illustrations (SVG, viewBox 0 0 200 260) ----------
+const Night:React.FC<{sat?:number}>=({sat=1})=>(<svg viewBox="0 0 200 260" width="200" height="260" style={{filter:`saturate(${sat})`}}>
+<rect width="200" height="260" fill="#232a52"/><circle cx="152" cy="46" r="17" fill="#f7d774"/><circle cx="144" cy="40" r="15" fill="#232a52"/>
+{Array.from({length:26}).map((_,i)=>(<circle key={i} cx={(i*47)%195+3} cy={(i*31)%110+6} r={i%5?1.4:2.4} fill="#ffe9a8"/>))}
+{[0,38,78,118,156].map((x,i)=>(<g key={i}><rect x={x} y={118+((i*37)%46)} width="42" height="150" fill={i%2?'#171d3d':'#1d2547'} stroke={INK} strokeWidth="2"/>
+{Array.from({length:14}).map((_,j)=>(<rect key={j} x={x+6+(j%3)*12} y={132+((i*37)%46)+Math.floor(j/3)*24} width="7" height="10" fill={(j+i)%3?'#ffd166':'#3a4470'}/>))}</g>))}
+<text x="100" y="34" textAnchor="middle" fontSize="17" fill="#fff" fontFamily={FONT} fontWeight="700">夜景</text></svg>);
 
-const box: React.CSSProperties = {
-  border: `2.5px solid ${INK}`,
-  borderRadius: '14px 18px 12px 20px / 18px 12px 20px 14px',
-  background: '#fffaf0',
-  boxShadow: '2px 3px 0 rgba(58,49,40,.18)',
-};
+const Ramen:React.FC=()=>(<svg viewBox="0 0 200 260" width="200" height="260">
+<rect width="200" height="260" fill="#f3d9ae"/><rect y="196" width="200" height="64" fill="#c98d54"/>
+<path d="M118 40 L176 118 M136 32 L188 106" stroke="#7a4a21" strokeWidth="6" strokeLinecap="round"/>
+<path d="M30 128 Q100 108 170 128 L158 184 Q100 206 42 184 Z" fill="#fff7ea" stroke={INK} strokeWidth="3"/>
+<ellipse cx="100" cy="128" rx="70" ry="17" fill="#e8a34c" stroke={INK} strokeWidth="3"/>
+<path d="M48 126 q14-12 28 0 q14 12 28 0 q14-12 28 0 q12 10 22 2" fill="none" stroke="#f7d774" strokeWidth="6"/>
+<circle cx="70" cy="122" r="13" fill="#fff" stroke={INK} strokeWidth="2"/><circle cx="70" cy="122" r="6" fill="#f59e0b"/>
+<circle cx="128" cy="120" r="10" fill="#7fb069" stroke={INK} strokeWidth="2"/><path d="M96 112 q6-16 20-14" stroke="#5b8c5a" strokeWidth="5" fill="none"/>
+<path d="M62 92 q6-14 0-26 M100 94 q6-14 0-26 M138 92 q6-14 0-26" stroke="#b8a88f" strokeWidth="4" fill="none" strokeLinecap="round"/>
+<text x="100" y="34" textAnchor="middle" fontSize="19" fill={INK} fontFamily={FONT} fontWeight="700">拉面</text></svg>);
 
-const Crab: React.FC<{x: number; y: number; s?: number; happy?: boolean; armTo?: [number, number]}> = ({x, y, s = 1, happy, armTo}) => (
-  <div style={{position: 'absolute', left: x, top: y, width: 92 * s, height: 74 * s, zIndex: 30}}>
-    {armTo && (
-      <svg style={{position: 'absolute', left: 40 * s, top: 30 * s, overflow: 'visible'}} width={10} height={10}>
-        <line x1={0} y1={0} x2={armTo[0] - x - 40 * s} y2={armTo[1] - y - 30 * s} stroke="#c65a3d" strokeWidth={7 * s} strokeLinecap="round" />
-        <circle cx={armTo[0] - x - 40 * s} cy={armTo[1] - y - 30 * s} r={8 * s} fill="#f2c14e" stroke={INK} strokeWidth={2} />
-      </svg>
-    )}
-    <div style={{position: 'absolute', inset: '8px 10px 14px', background: ORANGE, border: `3px solid ${INK}`, borderRadius: '16px 20px 14px 18px', boxShadow: '2px 3px 0 rgba(58,49,40,.25)'}}>
-      <div style={{position: 'absolute', left: '24%', top: '34%', width: 7 * s, height: happy ? 4 * s : 7 * s, background: INK, borderRadius: 4}} />
-      <div style={{position: 'absolute', right: '24%', top: '34%', width: 7 * s, height: happy ? 4 * s : 7 * s, background: INK, borderRadius: 4}} />
-      <div style={{position: 'absolute', left: '42%', top: '58%', width: 16 * s, height: 8 * s, borderBottom: `3px solid ${INK}`, borderRadius: '50%'}} />
-      <div style={{position: 'absolute', left: '38%', top: -12 * s, fontSize: 15 * s, color: INK, fontFamily: hand, transform: 'rotate(-8deg)'}}>⌒⌒</div>
-    </div>
-    {[18, 38, 58].map((l) => (
-      <div key={l} style={{position: 'absolute', left: l * s, bottom: 0, width: 6 * s, height: 16 * s, background: '#c65a3d', border: `2px solid ${INK}`, borderRadius: 4}} />
-    ))}
-    <div style={{position: 'absolute', left: -6 * s, top: 26 * s, width: 18 * s, height: 14 * s, background: ORANGE, border: `2.5px solid ${INK}`, borderRadius: '50% 40% 50% 40%'}} />
-    <div style={{position: 'absolute', right: -6 * s, top: 26 * s, width: 18 * s, height: 14 * s, background: ORANGE, border: `2.5px solid ${INK}`, borderRadius: '40% 50% 40% 50%'}} />
-  </div>
-);
+const Shiba:React.FC<{blink?:boolean;sub?:boolean}>=({blink,sub})=>(<svg viewBox="0 0 200 260" width="200" height="260">
+<rect width="200" height="260" fill="#bfe3d8"/>
+<path d="M42 78 L58 26 L88 58 M158 78 L142 26 L112 58" fill="#d98a4b" stroke={INK} strokeWidth="3" strokeLinejoin="round"/>
+<ellipse cx="100" cy="128" rx="66" ry="62" fill="#e09a56" stroke={INK} strokeWidth="3"/>
+<ellipse cx="100" cy="156" rx="40" ry="34" fill="#fff3e0"/>
+{blink?<path d="M58 118 q10 7 20 0 M122 118 q10 7 20 0" stroke={INK} strokeWidth="4" fill="none" strokeLinecap="round"/>:
+<><circle cx="68" cy="116" r="6" fill={INK}/><circle cx="132" cy="116" r="6" fill={INK}/></>}
+<ellipse cx="100" cy="142" rx="10" ry="7" fill={INK}/><path d="M100 149 q0 10-12 10 M100 149 q0 10 12 10" stroke={INK} strokeWidth="3" fill="none"/>
+<circle cx="48" cy="140" r="9" fill="#f2a7a7" opacity=".8"/><circle cx="152" cy="140" r="9" fill="#f2a7a7" opacity=".8"/>
+<path d="M164 196 q30-6 24-34" stroke="#d98a4b" strokeWidth="13" fill="none" strokeLinecap="round"/>
+<ellipse cx="100" cy="232" rx="52" ry="30" fill="#e09a56" stroke={INK} strokeWidth="3"/><ellipse cx="100" cy="238" rx="30" ry="22" fill="#fff3e0"/>
+<path d="M160 44 q6-10 14 0 q8-10 14 0 q0 12-14 20 q-14-8-14-20" fill="#ef6f8f"/>
+{sub&&<text x="100" y="222" textAnchor="middle" fontSize="21" fontWeight="900" fontFamily={FONT} fill="#ffd21f" stroke="#111" strokeWidth="5" paintOrder="stroke">前方高能预警</text>}
+</svg>);
 
-const Cat: React.FC<{size?: number}> = ({size = 150}) => (
-  <svg width={size} height={size * 1.15} viewBox="0 0 150 172">
-    <polygon points="28,52 44,12 68,42" fill="#d98a4b" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
-    <polygon points="122,52 106,12 82,42" fill="#d98a4b" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
-    <ellipse cx="75" cy="78" rx="56" ry="50" fill="#e8a05c" stroke={INK} strokeWidth="4" />
-    <ellipse cx="75" cy="96" rx="34" ry="28" fill="#fff3e0" />
-    <circle cx="52" cy="72" r="5" fill={INK} /><circle cx="98" cy="72" r="5" fill={INK} />
-    <ellipse cx="40" cy="90" rx="10" ry="6" fill="#f2a7a7" opacity=".8" /><ellipse cx="110" cy="90" rx="10" ry="6" fill="#f2a7a7" opacity=".8" />
-    <path d="M68 88 Q75 94 82 88 M75 88 L75 96 Q68 102 62 98 M75 96 Q82 102 88 98" stroke={INK} strokeWidth="3.5" fill="none" strokeLinecap="round" />
-    <path d="M38 128 Q75 108 112 128 L118 168 L32 168 Z" fill="#d98a4b" stroke={INK} strokeWidth="4" />
-    <ellipse cx="75" cy="150" rx="24" ry="20" fill="#fff3e0" />
-  </svg>
-);
+const Disco:React.FC<{t:number;sat?:number}>=({t,sat=1})=>{const bob=Math.abs(Math.sin(t*6))*10;return(<svg viewBox="0 0 200 260" width="200" height="260" style={{filter:`saturate(${sat})`}}>
+<rect width="200" height="260" fill="#3b2a63"/>
+<path d="M100 34 L20 190 L180 190Z" fill="#8b5cf6" opacity=".35"/>
+<circle cx="100" cy="38" r="19" fill="#cfd8ff" stroke={INK} strokeWidth="2"/>
+{[-12,0,12].map((o,i)=>(<path key={i} d={`M${82} ${38+o} H118`} stroke="#7c8db5" strokeWidth="2"/>))}
+{Array.from({length:5}).map((_,r)=>(<g key={r}>{Array.from({length:5}).map((_,c)=>(<polygon key={c} points={`${c*40},${196+r*14} ${c*40+40},${196+r*14} ${c*40+34},${210+r*14} ${c*40+6},${210+r*14}`} fill={(r+c)%2?'#5b3a8e':'#7c4dbd'} stroke="#2b1d4d"/>))}</g>))}
+<g transform={`translate(100 ${150-bob})`}>
+<rect x="-27" y="-34" width="54" height="46" rx="7" fill={RED} stroke={INK} strokeWidth="3"/>
+<circle cx="-11" cy="-16" r="4" fill="#fff"/><circle cx="11" cy="-16" r="4" fill="#fff"/>
+<path d="M-10-2 q10 8 20 0" stroke="#fff" strokeWidth="3" fill="none"/>
+<path d="M-27-22 L-48-46 M27-22 L48-46" stroke={INK} strokeWidth="7" strokeLinecap="round"/>
+<rect x="-20" y="12" width="13" height="24" fill={RED} stroke={INK} strokeWidth="2"/><rect x="8" y="12" width="13" height="24" fill={RED} stroke={INK} strokeWidth="2"/></g>
+<text x="100" y="24" textAnchor="middle" fontSize="16" fill="#ffe9a8" fontFamily={FONT} fontWeight="700">蹦迪</text></svg>);};
 
-const Phone: React.FC<{x: number; y: number; w?: number; children: React.ReactNode; opacity?: number}> = ({x, y, w = 230, children, opacity = 1}) => (
-  <div style={{position: 'absolute', left: x, top: y, width: w, height: w * 2.02, opacity, background: '#1c1a24', border: `4px solid ${INK}`, borderRadius: 34, padding: 9, boxShadow: '4px 6px 0 rgba(58,49,40,.22)', zIndex: 12}}>
-    <div style={{position: 'relative', width: '100%', height: '100%', borderRadius: 26, overflow: 'hidden'}}>{children}</div>
-    <div style={{position: 'absolute', top: 16, left: '50%', transform: 'translateX(-50%)', width: 74, height: 20, background: '#1c1a24', borderRadius: 12, zIndex: 5}} />
-  </div>
-);
+const MATS=['night','ramen','shiba','disco'] as const;
+const MatArt:React.FC<{k:string;t:number;sat?:number;sub?:boolean}>=({k,t,sat,sub})=>
+ k==='night'?<Night sat={sat}/>:k==='ramen'?<Ramen/>:k==='shiba'?<Shiba blink={Math.sin(t*2.2)>0.92} sub={sub}/>:<Disco t={t} sat={sat}/>;
 
-const NightCity: React.FC = () => (
-  <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg,#23204d 0%,#3b3570 55%,#191733 100%)'}}>
-    {Array.from({length: 46}).map((_, i) => (
-      <div key={i} style={{position: 'absolute', left: `${(i * 37) % 96}%`, top: `${(i * 23) % 58}%`, width: i % 5 === 0 ? 4 : 2, height: i % 5 === 0 ? 4 : 2, borderRadius: '50%', background: '#ffe9a8', opacity: .55 + (i % 4) * .12}} />
-    ))}
-    <div style={{position: 'absolute', right: 34, top: 52, fontSize: 44, color: '#ffd66e'}}>☾</div>
-    <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: '38%', display: 'flex', alignItems: 'flex-end', gap: 3, padding: '0 6px'}}>
-      {[52, 78, 44, 92, 64, 84, 50, 70, 58, 88].map((h, i) => (
-        <div key={i} style={{flex: 1, height: `${h}%`, background: '#14122b', borderTop: '2px solid #4a4488', backgroundImage: 'radial-gradient(#ffd66e 1.6px, transparent 1.7px)', backgroundSize: '11px 15px'}} />
-      ))}
-    </div>
-  </div>
-);
+// ---------- character ----------
+const Char:React.FC<{x:number;y:number;t:number;arm?:[number,number];arm2?:[number,number];expr?:string;shades?:boolean;squash?:number;lean?:number;scissors?:number;wave?:boolean}>
+=({x,y,t,arm,arm2,expr='smile',shades,squash=1,lean=0,scissors,wave})=>{
+ const sy=squash,sx=2-squash>1.25?1.2:1/Math.sqrt(squash);
+ const hand=(p:[number,number],side:number)=>{const sx0=x+side*30,sy0=y-6;const mx=(sx0+p[0])/2,my=Math.min(sy0,p[1])-34;
+  return <g><path d={`M${sx0} ${sy0} Q${mx} ${my} ${p[0]} ${p[1]}`} fill="none" stroke={INK} strokeWidth="13" strokeLinecap="round"/><path d={`M${sx0} ${sy0} Q${mx} ${my} ${p[0]} ${p[1]}`} fill="none" stroke={RED} strokeWidth="8" strokeLinecap="round"/>
+  <circle cx={p[0]} cy={p[1]} r="9" fill={RED} stroke={INK} strokeWidth="3"/></g>;};
+ return(<g>
+ {arm&&hand(arm,1)}{arm2&&hand(arm2,-1)}
+ {wave&&hand([x+66,y-72+Math.sin(t*10)*8],1)}
+ <g transform={`translate(${x} ${y}) rotate(${lean}) scale(${sx} ${sy})`}>
+  <rect x="-24" y="24" width="17" height="26" fill={RED} stroke={INK} strokeWidth="3"/>
+  <rect x="8" y="24" width="17" height="26" fill={RED} stroke={INK} strokeWidth="3"/>
+  <rect x="-34" y="-34" width="68" height="62" rx="8" fill={RED} stroke={INK} strokeWidth="3.5"/>
+  {shades?<g><rect x="-30" y="-20" width="26" height="15" rx="4" fill="#191919"/><rect x="5" y="-20" width="26" height="15" rx="4" fill="#191919"/><path d="M-4-14 H5" stroke="#191919" strokeWidth="4"/></g>
+  :expr==='wow'?<><circle cx="-14" cy="-13" r="6" fill="#fff"/><circle cx="14" cy="-13" r="6" fill="#fff"/><circle cx="-14" cy="-13" r="2.6" fill={INK}/><circle cx="14" cy="-13" r="2.6" fill={INK}/></>
+  :expr==='dead'?<path d="M-20-16 l12 8 M-8-16 l-12 8 M8-16 l12 8 M20-16 l-12 8" stroke="#fff" strokeWidth="3.4" strokeLinecap="round"/>
+  :expr==='happy'?<path d="M-21-12 q7-8 14 0 M7-12 q7-8 14 0" stroke="#fff" strokeWidth="3.6" fill="none" strokeLinecap="round"/>
+  :<><circle cx="-14" cy="-13" r="4.4" fill="#fff"/><circle cx="14" cy="-13" r="4.4" fill="#fff"/></>}
+  {expr==='wow'?<ellipse cx="0" cy="8" rx="7" ry="9" fill="#5b241a"/>:expr==='flat'?<path d="M-10 8 H10" stroke="#fff" strokeWidth="3.4" strokeLinecap="round"/>
+  :<path d="M-12 4 q12 11 24 0" stroke="#fff" strokeWidth="3.6" fill="none" strokeLinecap="round"/>}
+ </g>
+ {scissors!==undefined&&<g transform={`translate(${x+58} ${y-44}) rotate(${scissors})`}>
+  <path d="M0 0 L44-16 M0 0 L44 16" stroke="#9aa3ad" strokeWidth="5" strokeLinecap="round"/>
+  <circle cx="-9" cy="-11" r="9" fill="none" stroke={INK} strokeWidth="3.4"/><circle cx="-9" cy="11" r="9" fill="none" stroke={INK} strokeWidth="3.4"/></g>}
+ </g>);};
 
-const Disco: React.FC<{label?: string}> = ({label}) => (
-  <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg,#4a3d8f,#7a5fa8 55%,#2c2456)'}}>
-    <div style={{position: 'absolute', left: '50%', top: 54, transform: 'translateX(-50%)', width: 52, height: 52, borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%,#fff,#b9c4e8 45%,#6f7fb8)', border: `2px solid ${INK}`}} />
-    {label && <div style={{position: 'absolute', top: 128, width: '100%', textAlign: 'center', fontFamily: font, fontWeight: 900, fontSize: 42, color: '#ffd66e', textShadow: `3px 3px 0 ${INK}`}}>{label}</div>}
-    <div style={{position: 'absolute', left: '50%', top: label ? 238 : 190, transform: 'translateX(-50%)'}}><Crab x={-46} y={0} s={1.05} happy /></div>
-    <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: 92, background: 'repeating-conic-gradient(from 0deg at 50% -40%, #3d3480 0 10deg, #5d4fa8 10deg 20deg)', opacity: .85}} />
-  </div>
-);
+const Dust:React.FC<{x:number;y:number;p:number}>=({x,y,p})=>p<=0||p>=1?null:(<g opacity={1-p}>
+{[-46,-24,0,26,48].map((o,i)=>(<circle key={i} cx={x+o*(0.4+p)} cy={y-Math.sin(p*Math.PI)*(10+i*3)} r={7+p*13} fill="#e6dcc4"/>))}</g>);
 
-const Clips: React.FC<{progress: number}> = ({progress}) => {
-  const clips = [
-    {w: 190, bg: 'linear-gradient(135deg,#23204d,#4a4488)', t: '夜景.mp4'},
-    {w: 150, bg: 'linear-gradient(135deg,#f2c14e,#e07856)', t: '拉面.mp4'},
-    {w: 170, bg: 'linear-gradient(135deg,#a8d8c8,#5aa893)', t: '猫头.mp4'},
-    {w: 170, bg: 'linear-gradient(135deg,#f6d8a8,#e8a05c)', t: '前方高能'},
-    {w: 210, bg: 'linear-gradient(135deg,#4a3d8f,#7a5fa8)', t: '小螃蟹蹦迪.mp4'},
-  ];
-  let acc = 0;
-  return (
-    <div style={{position: 'absolute', left: 118, top: 512, display: 'flex', gap: 5, zIndex: 8}}>
-      {clips.map((c, i) => {
-        const start = acc; acc += c.w + 5;
-        const on = clamp((progress * 940 - start) / 130);
-        return (
-          <div key={i} style={{width: c.w * on, height: 62, overflow: 'hidden', background: c.bg, border: `2.5px solid ${INK}`, borderRadius: 9, color: '#fff', fontFamily: font, fontSize: 15, fontWeight: 700, padding: '5px 9px', boxSizing: 'border-box', whiteSpace: 'nowrap', opacity: on}}>
-            {c.t}
-            <div style={{marginTop: 8, display: 'flex', gap: 14, opacity: .85}}>{Array.from({length: 6}).map((_, j) => <span key={j}>✦</span>)}</div>
-          </div>
-        );
-      })}
-    </div>
-  );
-};
+const Confetti:React.FC<{t:number;a:number}>=({t,a})=>{const p=clamp((t-a)/2.6);if(p<=0)return null;
+ return(<g>{Array.from({length:70}).map((_,i)=>{const x=(i*97)%1280,y=((i*61)%500)+p*300-60;
+ return <rect key={i} x={x} y={y} width="9" height="5" fill={['#ef6f8f','#ffd21f','#2ec4b6','#7c4dbd','#f59e0b'][i%5]} transform={`rotate(${(i*37+t*160)%360} ${x} ${y})`} opacity={1-p*0.5}/>;})}</g>);};
 
-const Wave: React.FC = () => (
-  <div style={{position: 'absolute', left: 118, top: 584, width: 1030, height: 34, display: 'flex', alignItems: 'center', gap: 3, zIndex: 7}}>
-    {Array.from({length: 120}).map((_, i) => (
-      <div key={i} style={{width: 4, height: 6 + Math.abs(Math.sin(i * 1.7)) * 24, background: '#a79bd8', borderRadius: 3}} />
-    ))}
-  </div>
-);
+const Comic:React.FC<{x:number;y:number;text:string;size?:number;color?:string;p:number;rot?:number}>
+=({x,y,text,size=44,color='#ffd21f',p,rot=-4})=>p<=0?null:(<text x={x} y={y} textAnchor="middle" fontFamily={FONT} fontWeight="900" fontSize={size}
+ fill={color} stroke="#161310" strokeWidth={size/6} paintOrder="stroke" transform={`translate(${x} ${y}) rotate(${rot}) scale(${p}) translate(${-x} ${-y})`}>{text}</text>);
 
-const Panel: React.FC<{x: number; y: number; w: number; title: string; children: React.ReactNode; opacity?: number}> = ({x, y, w, title, children, opacity = 1}) => (
-  <div style={{...box, position: 'absolute', left: x, top: y, width: w, padding: '12px 16px', opacity, zIndex: 10, fontFamily: font}}>
-    <div style={{fontWeight: 800, fontSize: 19, color: INK, marginBottom: 10}}>{title}</div>
-    {children}
-  </div>
-);
-
-const Slider: React.FC<{label: string; v: number}> = ({label, v}) => (
-  <div style={{marginBottom: 16, fontFamily: font, fontSize: 16, color: INK}}>
-    <div style={{display: 'flex', justifyContent: 'space-between'}}><span>{label}</span><span>{Math.round(v)}%</span></div>
-    <div style={{position: 'relative', height: 6, background: '#ddd2ba', borderRadius: 4, marginTop: 6}}>
-      <div style={{width: `${Math.min(v,100)}%`, height: '100%', background: TEAL, borderRadius: 4}} />
-      <div style={{position: 'absolute', left: `calc(${Math.min(v,100)}% - 10px)`, top: -7, width: 20, height: 20, borderRadius: '50%', background: '#fff', border: `2.5px solid ${INK}`}} />
-    </div>
-  </div>
-);
-
-export const ClaudeVideoMotion: React.FC = () => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const t = frame / fps;
-  const uiIn = seg(frame, 18, 75);
-  const clipsP = seg(frame, 70, 300);
-  const phoneMode = t < 8 ? 'night' : t < 11 ? 'ramen' : t < 16.5 ? 'cat' : 'disco';
-  const stamp = spring({frame: frame - 405, fps, config: {damping: 11, stiffness: 190}});
-  const ctrl = spring({frame: frame - 435, fps, config: {damping: 13, stiffness: 170}});
-  const endP = seg(frame, 780, 845);
-  const exportP = clamp((t - 22) / 3.4);
-  const crabX = interpolate(frame, [60, 300, 480, 660, 820], [210, 300, 250, 330, 1010], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic)});
-  const crabY = interpolate(frame, [60, 660, 820], [448, 448, 520], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-  const armTarget: [number, number] | undefined =
-    t > 3 && t < 10 ? [118 + clipsP * 880, 596] : t >= 16.5 && t < 23 ? [1095, 300 + Math.sin(frame / 18) * 60] : undefined;
-  const zoom = interpolate(frame, [0, 120, 420, 700, 900], [1.04, 1, 1.06, 1.02, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-
-  return (
-    <AbsoluteFill style={{background: CREAM, fontFamily: font, overflow: 'hidden'}}>
-      <div style={{position: 'absolute', inset: 14, border: `3px solid ${INK}`, borderRadius: 22, background: '#fbf6ea', transform: `scale(${zoom})`, transformOrigin: '50% 46%'}}>
-        {/* title bar */}
-        <div style={{position: 'absolute', left: 18, right: 18, top: 12, height: 46, display: 'flex', alignItems: 'center', gap: 16, borderBottom: `2px solid #d8cdb2`, color: INK}}>
-          <span style={{color: '#e07856'}}>●</span><span style={{color: '#f2c14e'}}>●</span><span style={{color: '#7fc8bc'}}>●</span>
-          <span style={{fontSize: 19}}>🦀 小螃蟹_最终版_打死不改(3).mp4</span>
-          <span style={{marginLeft: 'auto', background: '#4a4238', color: '#fff', borderRadius: 8, padding: '5px 18px', fontVariantNumeric: 'tabular-nums', fontSize: 19}}>
-            00:00:{String(Math.floor(t)).padStart(2, '0')}:29
-          </span>
-          <span style={{fontSize: 16, border: `2px solid ${INK}`, borderRadius: 7, padding: '3px 10px'}}>1080P</span>
-          <span style={{background: exportP > 0 && exportP < 1 ? '#f2c14e' : TEAL, border: `2.5px solid ${INK}`, borderRadius: 10, padding: '6px 24px', fontWeight: 800, fontSize: 19}}>
-            {exportP >= 1 ? '✓ 已导出' : exportP > 0 ? `渲染中 ${Math.round(exportP * 99)}%` : '⇪ 导出'}
-          </span>
-        </div>
-
-        {/* materials panel */}
-        <div style={{opacity: uiIn * (1 - endP * .75)}}>
-          <Panel x={30} y={78} w={218} title="素材">
-            <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10}}>
-              {[
-                ['linear-gradient(135deg,#23204d,#4a4488)', '夜景'],
-                ['linear-gradient(135deg,#f2c14e,#e07856)', '拉面'],
-                ['linear-gradient(135deg,#a8d8c8,#5aa893)', '猫头'],
-                ['linear-gradient(135deg,#4a3d8f,#7a5fa8)', '蹦迪'],
-              ].map(([bg, label]) => (
-                <div key={label} style={{height: 72, background: bg, border: `2.5px solid ${INK}`, borderRadius: 10, color: '#fff', fontWeight: 800, padding: 7, boxSizing: 'border-box'}}>{label}</div>
-              ))}
-              <div style={{height: 62, border: '2.5px dashed #b8ab8d', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, color: '#b8ab8d'}}>+</div>
-              <div style={{height: 62, border: '2.5px dashed #b8ab8d', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, color: '#b8ab8d'}}>+</div>
-            </div>
-          </Panel>
-
-          {/* text styles */}
-          <Panel x={30} y={430} w={218} title="文字" opacity={seg(frame, 300, 360)}>
-            <div style={{background: '#f6d8a8', border: `2.5px solid ${INK}`, borderRadius: 9, padding: '7px 12px', fontWeight: 900, fontSize: 22, marginBottom: 9}}>前方高能</div>
-            <div style={{background: '#f8d7e0', border: `2.5px solid ${INK}`, borderRadius: 9, padding: '7px 12px', fontWeight: 800, fontSize: 20, marginBottom: 9}}>好耶～</div>
-            <div style={{background: '#2c2456', color: '#ff8fb5', border: `2.5px solid ${INK}`, borderRadius: 9, padding: '7px 12px', fontWeight: 900, fontSize: 20}}>霓虹 NEON</div>
-          </Panel>
-
-          {/* adjust panel */}
-          <Panel x={1015} y={78} w={218} title="调整 ✦" opacity={seg(frame, 150, 220)}>
-            <Slider label="闪光" v={interpolate(frame, [480, 660], [20, 90], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})} />
-            <Slider label="饱和度" v={interpolate(frame, [480, 660], [60, 118], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})} />
-            <Slider label="暗纹冲击" v={interpolate(frame, [480, 660], [10, 71], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})} />
-            <Slider label="速度" v={50} />
-          </Panel>
-        </div>
-
-        {/* phone preview */}
-        <Phone x={525} y={74} w={218} opacity={uiIn}>
-          {phoneMode === 'night' && <NightCity />}
-          {phoneMode === 'ramen' && (
-            <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg,#f6d8a8,#e8a05c)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center'}}>
-              <div style={{fontSize: 34, fontWeight: 900, color: INK}}>拉面</div>
-              <div style={{fontSize: 104}}>🍜</div>
-              <div style={{fontFamily: hand, fontSize: 22, color: INK}}>嗦——</div>
-            </div>
-          )}
-          {phoneMode === 'cat' && (
-            <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg,#cdeee4,#a8d8c8)', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 58}}>
-              <div style={{alignSelf: 'flex-start', marginLeft: 26, fontSize: 30}}>💗</div>
-              <Cat size={168} />
-              <div style={{marginTop: 4, background: '#f2c14e', border: `3px solid ${INK}`, borderRadius: 10, padding: '4px 16px', fontWeight: 900, fontSize: 27, color: INK}}>前方高能预警</div>
-            </div>
-          )}
-          {phoneMode === 'disco' && <Disco label={t > 26 ? '拿捏了！' : undefined} />}
-        </Phone>
-        <div style={{position: 'absolute', left: 585, top: 532, fontSize: 24, color: INK, opacity: uiIn}}>⏮ ▶ ⏭</div>
-
-        {/* stamp + ctrl+z */}
-        {t > 13.4 && t < 19 && (
-          <div style={{position: 'absolute', left: 790, top: 205, transform: `rotate(-9deg) scale(${stamp})`, border: '5px solid #4d9a6a', color: '#4d9a6a', borderRadius: 12, padding: '8px 26px', fontSize: 46, fontWeight: 900, background: 'rgba(255,255,255,.55)', zIndex: 25}}>已修正</div>
-        )}
-        {t > 14.4 && t < 19 && (
-          <div style={{position: 'absolute', left: 205, top: 585, transform: `translateY(${(1 - ctrl) * 70}px) scale(${0.7 + ctrl * 0.3})`, background: '#fff', border: `4px solid ${INK}`, borderRadius: 16, boxShadow: '0 7px 0 #b8ab8d', padding: '14px 34px', fontSize: 44, fontWeight: 900, color: INK, zIndex: 26}}>Ctrl+Z</div>
-        )}
-        {t > 6.4 && t < 9.6 && (
-          <div style={{position: 'absolute', left: 560, top: 452, fontSize: 54, fontWeight: 900, color: '#c65a3d', textShadow: `3px 3px 0 #fff`, transform: 'rotate(-6deg)', zIndex: 25}}>唰！唰！</div>
-        )}
-
-        {/* timeline */}
-        <div style={{position: 'absolute', left: 24, right: 24, top: 486, height: 150, borderTop: `2.5px solid ${INK}`, opacity: uiIn, background: 'rgba(255,250,240,.65)'}}>
-          <div style={{display: 'flex', justifyContent: 'space-between', padding: '4px 90px 0 110px', fontSize: 15, color: '#8a7c62', fontVariantNumeric: 'tabular-nums'}}>
-            {['0:00', '0:04', '0:08', '0:12', '0:16', '0:20', '0:24', '0:28'].map((s) => <span key={s}>{s}</span>)}
-          </div>
-          {[['T', '#f6d8a8'], ['▶', '#cdeee4'], ['♪', '#f8d7e0']].map(([icon, bg], i) => (
-            <div key={icon} style={{position: 'absolute', left: 18, top: 26 + i * 42, width: 44, height: 36, background: bg, border: `2.5px solid ${INK}`, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 19, color: INK}}>{icon}</div>
-          ))}
-        </div>
-        <div style={{opacity: uiIn}}><Clips progress={clipsP} /><Wave /></div>
-        <div style={{position: 'absolute', left: 118 + clamp(t / 30) * 1030, top: 492, width: 3, height: 132, background: '#d84a4a', zIndex: 20, opacity: uiIn}}>
-          <div style={{position: 'absolute', top: -9, left: -8, width: 18, height: 18, background: '#d84a4a', transform: 'rotate(45deg)', border: `2px solid ${INK}`}} />
-        </div>
-
-        <Crab x={crabX} y={crabY} s={t > 26 ? 1.15 : 1} happy={t > 26} armTo={armTarget} />
-
-        {/* end card */}
-        {endP > 0 && (
-          <div style={{position: 'absolute', left: 70, top: 150, width: 360, height: 300, background: '#fff', border: `3px solid ${INK}`, borderRadius: '10px 16px 12px 18px', boxShadow: '4px 6px 0 rgba(58,49,40,.2)', padding: '42px 40px', boxSizing: 'border-box', transform: `translateX(${(1 - endP) * -420}px) rotate(-1.5deg)`, zIndex: 28}}>
-            <div style={{position: 'absolute', top: -16, left: 130, width: 110, height: 32, background: 'rgba(242,193,78,.75)', transform: 'rotate(-2deg)'}} />
-            <div style={{fontFamily: hand, fontSize: 34, color: INK}}>30 秒剪完，</div>
-            <div style={{fontFamily: hand, fontSize: 62, fontWeight: 700, whiteSpace: 'nowrap', color: INK, marginTop: 26}}>Opus 5.5</div>
-            <svg width="280" height="22"><path d="M4 14 Q140 2 276 12" stroke="#d84a4a" strokeWidth="6" fill="none" strokeLinecap="round" /></svg>
-            <div style={{fontFamily: hand, fontSize: 21, color: '#8a7c62', marginTop: 18}}>rendered with Remotion</div>
-          </div>
-        )}
-      </div>
-    </AbsoluteFill>
-  );
+// ---------- main ----------
+export const ClaudeVideoMotion:React.FC=()=>{
+ const frame=useCurrentFrame();const t=frame/30;
+ // camera: one keyframe array drives zoom + look-at (translate(anchor-z*focal) scale(z), origin 0 0)
+ const CT=[0,1.8,2.6,5.2,6.0,8.0,9.0,12.0,13.6,15.6,16.4,19.8,20.6,23.4,24.2,26.0,26.8,30];
+ const cz=keys(t,CT.map((v,i)=>[v,[1,1,1.08,1.08,1.16,1.16,1.08,1.08,1.12,1.12,1.14,1.14,1.03,1.03,1.1,1.1,1,1][i]] as [number,number]));
+ const cfx=keys(t,CT.map((v,i)=>[v,[640,640,540,540,600,600,580,640,660,700,760,760,640,700,820,820,640,640][i]] as [number,number]));
+ const cfy=keys(t,CT.map((v,i)=>[v,[360,360,420,420,500,500,430,400,430,400,380,380,430,430,360,360,360,360][i]] as [number,number]));
+ const shake=(t>25.4&&t<25.65)?(Math.sin(t*220)*7):0;
+ const satBoost=seg(t,16.9,17.15)*(1-seg(t,18.5,19.3));
+ const editorIn=seg(t,0.65,1.55,out);
+ const endFade=seg(t,26.1,26.9);
+ // character path
+ let cx=keys(t,[[0,300],[1.2,300],[1.55,215],[2,215],[5.4,215],[6,300],[8,300],[12,300],[13.8,430],[14.6,430],[15.4,300],[19.8,300],[20.4,430],[22.6,860],[23.4,1010],[24.6,1010],[25.4,940],[26.2,1010],[30,1046]]);
+ let cy=keys(t,[[0,-90],[1.15,-90],[1.5,512],[1.9,512],[5.4,512],[13.8,512],[14.05,438],[14.35,512],[19.8,512],[20.15,452],[20.45,560],[22.6,560],[23.2,470],[23.6,512],[25.15,512],[25.4,470],[25.7,512],[26.4,580],[30,580]]);
+ if(t>20.6&&t<22.6)cy-=Math.abs(Math.sin((t-20.6)*7.2))*46;
+ const squash=(t>1.5&&t<1.75)?0.78:(t>14.3&&t<14.55)?0.8:(t>20.4&&t<20.65)?0.8:(t>25.05&&t<25.4)?0.82:1;
+ const lean=t>16&&t<19.5?-14*seg(t,16,16.7)*(1-seg(t,18.8,19.5)):0;
+ // arm targets per segment
+ let arm:[number,number]|undefined,arm2:[number,number]|undefined;
+ const thumbs:[number,number][]=[[92,150],[212,150],[92,262],[212,262]];
+ const slots=[205,385,565,745];
+ if(t>1.85&&t<2.15){arm=[cx+52,cy-84];arm2=[cx-52,cy-84];}
+ for(let i=0;i<4;i++){const a=2.15+i*0.72;
+  if(t>=a&&t<a+0.72){const p=seg(t,a,a+0.72);arm=[lerp(thumbs[i][0],slots[i]+70,p),lerp(thumbs[i][1],585,p)-Math.sin(p*Math.PI)*70];}}
+ if(t>=6.1&&t<7.6)arm=[cx+58,cy-44];
+ if(t>=8.7&&t<9.7){const p=seg(t,8.7,9.7);arm=[lerp(150,385,p),lerp(210,560,p)-Math.sin(p*Math.PI)*130];}
+ if(t>=10.1&&t<11){const p=seg(t,10.1,11);arm=[lerp(250,565,p),lerp(210,560,p)-Math.sin(p*Math.PI)*130];}
+ if(t>=12.1&&t<13)arm=[lerp(200,640,seg(t,12.1,13)),lerp(240,548,seg(t,12.1,13))];
+ if(t>=15.9&&t<19.6){const sx=lerp(1090,1232,seg(t,16.2,17)*(1-seg(t,18.5,19.3))+seg(t,18.5,19.3)*0.45);arm=[sx,238];}
+ if(t>=20&&t<20.6)arm=[470,618];
+ if(t>=23.3&&t<24.1)arm=[1168,52];
+ const expr=t>17&&t<18.6?'wow':t>24.4&&t<25.4?'flat':t>1.9&&t<2.2?'happy':t>25.5?'happy':'smile';
+ const phoneMat=t<2.5?'black':t<7?'night':t<11?'ramen':t<12?'disco':t<15.4?'shiba':'disco';
+ const replay=['night','ramen','shiba','disco'][Math.min(3,Math.floor(Math.max(0,t-26.4)/0.65))];
+ const playhead=90+clamp((t-2)/24)*1020;
+ const progress=t<24?0:t<24.7?lerp(0,99,seg(t,24,24.7,out)):t<25?99.99:t<25.4?99.999:100;
+ const codeLines=['claude 剪辑软件 · 小克剪代码','import {剪刀, 时间线} from "小克"','const 成片 = 剪(素材, 节拍)','render(成片) // 30秒'];
+ return(<AbsoluteFill style={{background:CREAM,overflow:'hidden',fontFamily:FONT}}>
+ <Audio src={staticFile('audio.wav')}/>
+ <svg width="0" height="0" style={{position:'absolute'}}><defs>
+  <filter id="wobble" x="-5%" y="-5%" width="110%" height="110%">
+   <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4" result="n"/>
+   <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+ </defs></svg>
+ <div style={{position:'absolute',inset:0,transform:`translate(${640-cz*cfx+shake}px,${360-cz*cfy}px) scale(${cz})`,transformOrigin:'0 0',
+   filter:`saturate(${1+satBoost*2.4}) hue-rotate(${satBoost*-18}deg)`}}>
+ <svg width="1280" height="720" viewBox="0 0 1280 720">
+  <rect width="1280" height="720" fill={CREAM}/>
+  {Array.from({length:240}).map((_,i)=>(<circle key={i} cx={(i*173)%1280} cy={(i*97)%720} r="1.1" fill="#d8cdb2" opacity=".55"/>))}
+  {/* opening code editor */}
+  {t<1.7&&<g opacity={1-seg(t,1.25,1.65)} transform={`translate(640 300) scale(${1+seg(t,0.65,1.4)*2.6}) translate(-640 -300)`}>
+   <rect x="420" y="205" width="440" height="190" rx="12" fill="#fffdf6" stroke={INK} strokeWidth="3"/>
+   <rect x="420" y="205" width="440" height="34" rx="12" fill="#efe6d0" stroke={INK} strokeWidth="2"/>
+   <circle cx="448" cy="222" r="7" fill="#ef6f6f"/><circle cx="474" cy="222" r="7" fill="#ffd166"/><circle cx="500" cy="222" r="7" fill="#7fb069"/>
+   {codeLines.map((s,i)=>{const chars=Math.floor(clamp((t-i*0.16)/0.16)*s.length);
+    return <text key={i} x="448" y={278+i*34} fontSize={i?19:21} fontFamily="monospace" fill={['#c8503c','#2a7f8f','#5b4a8a','#3d7a3d'][i]} fontWeight="700">{s.slice(0,chars)}{i===Math.floor(t/0.16)&&t<0.7?'▌':''}</text>;})}
+  </g>}
+  {/* editor */}
+  <g opacity={editorIn*(1-endFade*0.72)}>
+   <rect x="14" y="14" width="1252" height="692" rx="16" fill="#fbf7ea" stroke={INK} strokeWidth="3"/>
+   <rect x="14" y="14" width="1252" height="46" rx="16" fill="#f1e8d2" stroke={INK} strokeWidth="2"/>
+   <text x="40" y="45" fontSize="19" fontWeight="700" fill={INK}>小克剪辑 · 未命名项目.mp4</text>
+   <text x="640" y="45" textAnchor="middle" fontSize="18" fontFamily="monospace" fill={INK}>00:00:{String(Math.floor(Math.min(29,t))).padStart(2,'0')}:00</text>
+   <g><rect x="1062" y="22" width="118" height="32" rx="9" fill={t>23.8?'#2ec4b6':'#37b8a5'} stroke={INK} strokeWidth="2.4"/>
+   <text x="1121" y="45" textAnchor="middle" fontSize="18" fontWeight="900" fill="#fff">导出</text></g>
+   {/* left panel */}
+   <rect x="30" y="76" width="300" height="392" rx="12" fill="#fffdf6" stroke={INK} strokeWidth="2.6"/>
+   {t<8.1&&<>{MATS.map((k,i)=>(<g key={k} transform={`translate(${52+(i%2)*142} ${96+Math.floor(i/2)*140})`}>
+     <rect width="120" height="124" rx="9" fill="#fff" stroke={INK} strokeWidth="2.4"/>
+     <g transform="translate(4 2) scale(0.56 0.46)"><MatArt k={k} t={t}/></g></g>))}
+    <text x="180" y="452" textAnchor="middle" fontSize="18" fill="#8a7d63">素材库</text></>}
+   {t>=8.1&&t<11.9&&<>{['◐','▦','◎','⧉','⌕','✦'].map((s,i)=>(<g key={i} transform={`translate(${52+(i%2)*142} ${96+Math.floor(i/2)*112})`}>
+     <rect width="120" height="96" rx="10" fill={['#dbeafe','#fce7f3','#dcfce7','#fef3c7','#e0e7ff','#ffe4e6'][i]} stroke={INK} strokeWidth="2.4"/>
+     <text x="60" y="62" textAnchor="middle" fontSize="42" fill={INK}>{s}</text></g>))}
+    <text x="180" y="452" textAnchor="middle" fontSize="18" fill="#8a7d63">转场</text></>}
+   {t>=11.9&&<>{[['前方高能','#ffd21f'],['好耶～','#fbcfe8'],['霓虹 NEON','#312e81']].map((s,i)=>(<g key={i} transform={`translate(52 ${104+i*112})`}>
+     <rect width="256" height="92" rx="10" fill={s[1]} stroke={INK} strokeWidth="2.4"/>
+     <text x="128" y="60" textAnchor="middle" fontSize="34" fontWeight="900" fill={i===2?'#7df9ff':INK}>{s[0]}</text></g>))}
+    <text x="180" y="452" textAnchor="middle" fontSize="18" fill="#8a7d63">字幕样式</text></>}
+   {/* right panel */}
+   <rect x="980" y="76" width="272" height="392" rx="12" fill="#fffdf6" stroke={INK} strokeWidth="2.6"/>
+   <text x="1006" y="112" fontSize="21" fontWeight="800" fill={INK}>调整 ✦</text>
+   {[['亮度',0.55],['对比度',0.45],['饱和度',0.3+seg(t,16.2,17)*0.7-seg(t,18.5,19.3)*0.42],['锐化',0.5],['速度',0.62]].map((s,i)=>(
+    <g key={i}><text x="1006" y={152+i*62} fontSize="16" fill="#6b5f4a">{s[0]}</text>
+    <rect x="1006" y={162+i*62} width="222" height="7" rx="3.5" fill="#e3d8bf"/>
+    <rect x="1006" y={162+i*62} width={222*(s[1] as number)} height="7" rx="3.5" fill={i===2&&satBoost>0.4?'#e11d48':'#37b8a5'}/>
+    <circle cx={1006+222*(s[1] as number)} cy={165+i*62} r="10" fill="#fff" stroke={INK} strokeWidth="2.4"/></g>))}
+   {/* timeline */}
+   <rect x="30" y="486" width="1222" height="204" rx="12" fill="#fffdf6" stroke={INK} strokeWidth="2.6"/>
+   {Array.from({length:25}).map((_,i)=>(<g key={i}><path d={`M${90+i*46} 486 v14`} stroke="#c9b995" strokeWidth="2"/>
+     <text x={90+i*46} y="518" fontSize="11" fill="#a08e6d" textAnchor="middle">{i}</text></g>))}
+   {/* clips */}
+   {MATS.map((k,i)=>{const appear=seg(t,2.5+i*0.72,2.85+i*0.72,out);if(appear<=0)return null;
+    const shift=(i>=2)?seg(t,7.8,8.05,out)*150:0;const w=[180,180,260,330][i];
+    return(<g key={k} opacity={appear} transform={`translate(${slots[i]-shift} 540)`}>
+     <rect width={w} height="66" rx="8" fill="#fff" stroke={INK} strokeWidth="2.6"/>
+     <clipPath id={`clip${i}`}><rect width={w} height="66" rx="8"/></clipPath>
+     <g clipPath={`url(#clip${i})`}>{Array.from({length:Math.ceil(w/52)}).map((_,j)=>(
+       <g key={j} transform={`translate(${j*52} 0) scale(0.26 0.254)`}><MatArt k={k} t={t}/></g>))}</g>
+     <rect width={w} height="66" rx="8" fill="none" stroke={INK} strokeWidth="2.6"/></g>);})}
+   {/* waste segment */}
+   {t>4.9&&t<7.9&&<g transform={`translate(565 540)`} opacity={1-seg(t,7.3,7.8)}>
+    <rect width="150" height="66" rx="8" fill="#9a958c" stroke={INK} strokeWidth="2.6"/>
+    {Array.from({length:8}).map((_,i)=>(<path key={i} d={`M${i*20} 66 L${i*20+34} 0`} stroke="#6f6a61" strokeWidth="3"/>))}
+    <text x="75" y="42" textAnchor="middle" fontSize="19" fontWeight="800" fill="#fff">废片</text></g>}
+   {t>=7.3&&t<7.9&&<g transform={`translate(${lerp(640,470,seg(t,7.3,7.75))} ${lerp(560,700,seg(t,7.3,7.75))-Math.sin(seg(t,7.3,7.75)*Math.PI)*90}) rotate(${seg(t,7.3,7.75)*300})`}>
+    <rect x="-62" y="-26" width="124" height="52" rx="7" fill="#9a958c" stroke={INK} strokeWidth="2.6"/>
+    <text textAnchor="middle" y="7" fontSize="18" fontWeight="800" fill="#fff">废片</text></g>}
+   {t>=7.15&&t<8.6&&<g transform="translate(470 668)"><path d="M-34 0 H34 L27 52 H-27Z" fill="#cbd5e1" stroke={INK} strokeWidth="3"/>
+    <path d="M-40-4 H40" stroke={INK} strokeWidth="6" strokeLinecap="round"/></g>}
+   {/* transition markers */}
+   {[385,565].map((x,i)=>t>9.6+i*1.3&&(<g key={i}><circle cx={x-((i===1)?150:0)} cy="573" r="15" fill="#fff" stroke={INK} strokeWidth="2.6"/>
+     <text x={x-((i===1)?150:0)} y="580" textAnchor="middle" fontSize="16">◎</text></g>))}
+   {/* subtitle bar */}
+   {t>12.4&&<g transform={`translate(560 522)`}><rect width="330" height="18" rx="9" fill="#ffd21f" stroke={INK} strokeWidth="2.2"/>
+    <text x="165" y="14" textAnchor="middle" fontSize="12" fontWeight="800">前方高能预警</text></g>}
+   {/* audio track + beats */}
+   <rect x="90" y="626" width="1060" height="34" rx="8" fill="#ddd3f5" stroke={INK} strokeWidth="2.2"/>
+   {Array.from({length:90}).map((_,i)=>(<path key={i} d={`M${102+i*11.6} ${643-((i*29)%13)} v${((i*29)%13)*2}`} stroke="#7c6bb3" strokeWidth="2.4"/>))}
+   {Array.from({length:16}).map((_,i)=>t>20.6+i*0.13&&(<polygon key={i} points={`${470+i*48},662 ${482+i*48},686 ${458+i*48},686`} fill="#ffd21f" stroke={INK} strokeWidth="1.8"/>))}
+   <path d={`M${playhead} 486 V690`} stroke="#e11d48" strokeWidth="3"/>
+   <polygon points={`${playhead-9},486 ${playhead+9},486 ${playhead},504`} fill="#e11d48"/>
+  </g>
+  {/* flying material copies */}
+  {MATS.map((k,i)=>{const a=2.15+i*0.72;if(t<a||t>a+0.72)return null;const p=seg(t,a,a+0.72);
+   const x=lerp(thumbs[i][0],slots[i]+70,p),y=lerp(thumbs[i][1],585,p)-Math.sin(p*Math.PI)*70,s=lerp(0.5,0.26,p);
+   return <g key={k} transform={`translate(${x-100*s} ${y-130*s}) scale(${s})`}><MatArt k={k} t={t}/></g>;})}
+  {/* thrown transition icons */}
+  {[[8.7,385],[10.1,415]].map(([a,tx],i)=>{if(t<a||t>a+1)return null;const p=seg(t,a,a+1);
+   const x=lerp(i?250:150,tx,p),y=lerp(210,560,p)-Math.sin(p*Math.PI)*150;
+   return(<g key={i}><path d={`M${i?250:150} 210 Q${(tx+(i?250:150))/2} 300 ${tx} 560`} fill="none" stroke="#8a7d63" strokeWidth="2.6" strokeDasharray="7 8"/>
+    <circle cx={x} cy={y} r="24" fill="#dcfce7" stroke={INK} strokeWidth="2.6"/><text x={x} y={y+9} textAnchor="middle" fontSize="26">◎</text></g>);})}
+  {/* phone */}
+  {t>0.95&&(()=>{const px=lerp(712,640,endFade),py=lerp(272,360,endFade),ps=lerp(1,1.28,endFade);
+   const rot=t>9.6&&t<10.1?Math.sin(seg(t,9.6,10.1)*Math.PI)*16:0;
+   const flip=t>10.8&&t<11.3?Math.cos(seg(t,10.8,11.3)*Math.PI):1;
+   const glitch=t>11.5&&t<11.75?7:0;
+   return(<g transform={`translate(${px} ${py}) rotate(${rot}) scale(${ps*Math.max(0.08,Math.abs(flip))} ${ps})`}>
+    {glitch>0&&<g transform={`translate(${-glitch} 0)`} opacity=".55"><rect x="-104" y="-196" width="208" height="392" rx="30" fill="#f0f"/></g>}
+    <rect x="-108" y="-200" width="216" height="400" rx="32" fill="#191919"/><clipPath id="phoneClip"><rect x="-96" y="-188" width="192" height="376" rx="24"/></clipPath>
+    <g clipPath="url(#phoneClip)"><g transform="translate(-144 -188) scale(1.446)">
+     {t>26.2?<MatArt k={replay} t={t} sub={replay==='shiba'}/>
+      :phoneMat==='black'?<rect width="200" height="260" fill="#111"/>
+      :<MatArt k={phoneMat} t={t} sat={1+satBoost*1.6} sub={phoneMat==='shiba'&&t>12.6}/>}
+    </g></g>
+    {t>5.5&&t<7.1&&<g><rect x="-96" y="-188" width="192" height="376" rx="24" fill="#8f8a80" opacity=".72"/>
+     <circle cx="0" cy="-30" r="34" fill="none" stroke="#fff" strokeWidth="4"/><text y="42" textAnchor="middle" fontSize="24" fontWeight="800" fill="#fff">已失焦</text></g>}
+    <rect x="-34" y="-192" width="68" height="15" rx="7" fill="#191919"/>
+    {t>28.2&&<Comic x={0} y={-118} text="拿捏了!" size={40} p={pop(t,28.2)}/>}
+   </g>);})()}
+  {endFade>0.4&&<g fontSize="30" fill={INK}>
+   <text x="858" y="300">♥</text><text x="858" y="356">💬</text><text x="858" y="412">↗</text></g>}
+  {/* note */}
+  {t>26.2&&<g transform={`translate(${lerp(-360,74,seg(t,26.2,26.9,out))} 196) rotate(-1.5)`}>
+   <rect width="340" height="330" rx="8" fill="#fffdf6" stroke={INK} strokeWidth="2.6"/>
+   <rect x="128" y="-14" width="84" height="28" fill="#f7d774" opacity=".85"/>
+   <text x="34" y="74" fontSize="30" fontFamily={HAND} fill={INK}>{'30 秒剪完。'.slice(0,Math.floor(clamp((t-26.9)/0.7)*7))}</text>
+   <text x="34" y="168" fontSize="54" fontFamily={HAND} fontWeight="700" fill={INK}>{'Opus 5.5'.slice(0,Math.floor(clamp((t-27.7)/0.9)*8))}</text>
+   <path d={`M34 190 H${34+clamp((t-28.5)/0.4)*210}`} stroke="#e11d48" strokeWidth="5" strokeLinecap="round"/>
+   <text x="170" y="258" fontSize="27" fontFamily={HAND} fill={INK}>{'— 小克收工 ✦'.slice(0,Math.floor(clamp((t-28.8)/0.7)*9))}</text></g>}
+  <Dust x={215} y={548} p={clamp((t-1.5)/0.5)}/>
+  <Dust x={430} y={596} p={clamp((t-20.45)/0.5)}/>
+  <g transform={`translate(${cx} ${cy}) scale(1.28) translate(${-cx} ${-cy})`}><Char x={cx} y={cy} t={t} arm={arm} arm2={arm2} expr={expr} shades={(t>17.8&&t<19.4)||t>27.5}
+    squash={squash} lean={lean} scissors={t>=6.15&&t<7.5?Math.sin(t*26)*22:undefined} wave={t>28.4}/></g>
+  {t>1.85&&t<2.5&&<g transform={`translate(${cx+96} ${cy-96}) scale(${pop(t,1.85)})`}>
+   <rect x="-52" y="-30" width="104" height="54" rx="16" fill="#fff" stroke={INK} strokeWidth="2.6"/>
+   <text textAnchor="middle" y="10" fontSize="30" fontWeight="900" fill={INK}>开工!</text></g>}
+  {t>17.8&&t<18.8&&<g transform={`translate(${cx+120} ${cy-80})`}>
+   <rect x="-78" y="-28" width="156" height="50" rx="15" fill="#fff" stroke={INK} strokeWidth="2.6"/>
+   <text textAnchor="middle" y="9" fontSize="25" fontWeight="800" fill={INK}>……太亮了</text></g>}
+  {t>24.9&&t<25.45&&<text x={cx+74} y={cy-52} fontSize="34" fill={INK}>💢</text>}
+  {/* Ctrl+Z keycap */}
+  {t>13.95&&t<15.3&&<g transform={`translate(430 ${lerp(640,566,seg(t,13.95,14.25,out))+(t>14.3&&t<14.55?9:0)})`}>
+   <rect x="-86" y="-30" width="172" height="60" rx="13" fill="#fffdf6" stroke={INK} strokeWidth="3.4"/>
+   <rect x="-86" y="18" width="172" height="12" rx="6" fill="#d8cdb2"/>
+   <text textAnchor="middle" y="13" fontSize="36" fontWeight="900" fontFamily="monospace" fill={INK}>Ctrl+Z</text></g>}
+  <Comic x={470} y={742} text="哐当!" size={46} p={t>7.5&&t<8.5?pop(t,7.5):0}/>
+  <Comic x={500} y={330} text="空心入网!" size={52} color="#2ec4b6" p={t>9.55&&t<10.7?pop(t,9.55):0}/>
+  <Comic x={430} y={420} text="撤销!" size={48} color="#2ec4b6" p={t>13.85&&t<14.7?pop(t,13.85):0}/>
+  {t>14.8&&t<16.2&&<g transform={`translate(884 196) rotate(-9) scale(${pop(t,14.8)})`} opacity={1-seg(t,15.8,16.2)}>
+   <rect x="-92" y="-36" width="184" height="72" rx="9" fill="none" stroke="#2f9e63" strokeWidth="6"/>
+   <text textAnchor="middle" y="17" fontSize="44" fontWeight="900" fill="#2f9e63">已修正</text></g>}
+  <Comic x={720} y={120} text="饱和度:拉满" size={64} color="#ff2e88" p={t>17&&t<18.7?pop(t,17):0}/>
+  <Comic x={640} y={452} text="卡点!" size={50} color="#ffd21f" p={t>20.5&&t<21.4?pop(t,20.5):0}/>
+  {/* export progress */}
+  {t>=23.9&&t<26.3&&<g><rect x="790" y="24" width="250" height="34" rx="10" fill="#fff" stroke={INK} strokeWidth="2.6"/>
+   <rect x="796" y="30" width={238*clamp(progress/100)} height="22" rx="7" fill="#2ec4b6"/>
+   <text x="915" y="48" textAnchor="middle" fontSize="19" fontWeight="900" fontFamily="monospace" fill={INK}>
+    {progress>=100?'导出成功 ✓':`导出中 ${progress.toFixed(progress>99.9?3:progress>99?2:0)}%`}</text></g>}
+  <Comic x={760} y={430} text="BONK!" size={86} p={t>25.4&&t<26.4?pop(t,25.4):0} rot={-7}/>
+  <Confetti t={t} a={25.55}/><Confetti t={t} a={28.3}/>
+ </svg>
+ </div>
+ {t>25.4&&t<25.58&&<AbsoluteFill style={{background:'#fff',opacity:0.75}}/>}
+ </AbsoluteFill>);
 };
