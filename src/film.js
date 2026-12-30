@@ -61,7 +61,7 @@ function code(t) {
         dot(-304 + i * 16, -82, 5, v, ink, 1.4),
       );
       label("小克.js  —  代码", 0, -81, 15, "#645043");
-      let count = Math.floor(57 * u(t, 0.045, 0.71)),
+      let count = Math.floor(57 * u(t, 0.04, 0.66)),
         pos = -258;
       [
         ["const ", "剪辑软件", " = ", "小克", "(代码)"],
@@ -150,19 +150,19 @@ function waste(t) {
       if (t > a + 0.09 && t < a + 0.85)
         pop(
           "唰!",
-          x + 16,
-          368,
-          39,
+          x + 18,
+          358,
+          57,
           "#ed9baf",
           i ? 0.1 : -0.17,
-          bump(t, a + 0.09) * (1 - ease(t, a + 0.67, a + 0.85)),
+          1.22 * bump(t, a + 0.09, 0.18) * (1 - ease(t, a + 0.6, a + 0.8)),
         );
     }
   }
   if (t < 7.22 || t >= 8.34) return;
   let k = bump(t, 7.22, 0.19) * (1 - ease(t, 8.08, 8.34));
-  if (t >= 7.34 && t < 7.56) {
-    let p = u(t, 7.34, 7.56);
+  if (t >= 7.3 && t < 7.47) {
+    let p = u(t, 7.3, 7.47);
     group(
       462 + 13 * Math.sin(6 * p),
       465 + 138 * p ** 2 - 47 * arc(p),
@@ -185,11 +185,11 @@ function waste(t) {
       dot(0, -80, 39, "#545157", ink, 2.4, 7);
       let open = keys(t, [
         [7.23, 0],
-        [7.35, 1],
-        [7.44, 1],
-        [7.53, 0],
-        [7.58, 0.19],
-        [7.66, 0],
+        [7.32, 1],
+        [7.4, 1],
+        [7.47, 0],
+        [7.52, 0.16],
+        [7.6, 0],
       ]);
       group(
         38,
@@ -205,12 +205,12 @@ function waste(t) {
     k,
     k,
   );
-  if (t >= 7.52) {
-    let scale = bump(t, 7.52, 0.2) * (1 - ease(t, 8.06, 8.26));
-    pop("哐当!", 561, 611, 37, gold, -0.11, scale);
-    if (t < 7.72) burst(559, 607, 63, 7);
+  if (t >= 7.47) {
+    let scale = 1.18 * bump(t, 7.47, 0.16) * (1 - ease(t, 7.98, 8.2));
+    pop("哐当!", 565, 603, 55, gold, -0.11, scale);
+    if (t < 7.67) burst(559, 600, 80, 9);
   }
-  if (t >= 7.76 && t < 8.14) speech("逃掉～", 523, 544, 14);
+  if (t >= 7.72 && t < 8.1) speech("逃掉～", 523, 544, 14);
 }
 function keycap(t) {
   let s = bump(t, 13.73, 0.21) * (1 - ease(t, 15.32, 15.55));
@@ -223,7 +223,10 @@ function keycap(t) {
       line(-80, 100, -56, 68);
       line(80, 100, 56, 68);
       box(-68, 0, 136, 78, 11, "#fffef9", ink, 2.7);
-      label("Ctrl+Z", 0, 41, 34, ink, "center", "Latin", 0.7);
+      label("Ctrl", -30, 41, 35, ink, "center", "Bold", 0.6);
+      line(6, 41, 22, 41, ink, 4.6);
+      line(14, 33, 14, 49, ink, 4.6);
+      label("Z", 42, 41, 37, ink, "center", "Bold", 0.6);
     },
     0,
     s,
@@ -305,15 +308,22 @@ function effects(t) {
       bump(t, 21.65, 0.2) * (1 - ease(t, 22.4, 22.7)),
     );
   if (t >= 25.14 && t < 25.72) speech("···", 930, 352, 26);
-  if (t >= 25.78 && t < 26.4) {
-    let k = bump(t, 25.78, 0.13) * (1 - ease(t, 26.09, 26.37));
-    if (t < 26.01) {
+  if (t >= 25.78 && t < 26.32) {
+    let k = keys(t, [
+      [25.76, 0],
+      [25.8, 1.38],
+      [25.9, 0.72],
+      [25.98, 0.92],
+      [26.08, 0.78],
+      [26.24, 0],
+    ]);
+    if (t < 25.98) {
       let [x, y] = hit;
       star(x, y, 19, gold);
       burst(x, y, 20, 6);
       burst(925, 357, 82, 10);
     }
-    pop("BONK!", 900, 300, 68, gold, -0.18, k);
+    pop("BONK!", 898, 298, 76, gold, -0.18, k);
   }
   if (t >= 26 && t < 26.68) {
     pop(
@@ -330,9 +340,9 @@ function effects(t) {
 }
 function confetti(t) {
   if (t < 26) return;
-  for (let i = 0; i < 134; i++) {
+  for (let i = 0; i < 54; i++) {
     let k = t - 26 - 0.3 * rnd(i + 51),
-      a = 1 - u(k, 2.6, 3.96);
+      a = 0.72 * (1 - u(k, 2.1, 3.3));
     if (k < 0 || a <= 0) continue;
     let x = 1120 + (rnd(i) * 1270 - 1120) * (1 - Math.exp(-k * 2.5)),
       y =
@@ -342,10 +352,10 @@ function confetti(t) {
       y,
       () =>
         box(
-          -4,
-          -2,
-          8,
-          4,
+          -3.2,
+          -1.6,
+          6.5,
+          3.2,
           0,
           ["#eb8972", "#79c2b4", "#f7cb61", "#9b89cc"][i % 4],
           ink,

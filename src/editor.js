@@ -279,7 +279,7 @@ function tile(i, x, w, t, src = 0) {
       if (z >= x + w) break;
       thumb(i, z, y, tw, 68, 1);
     }
-    if (i === 1 && src === 0 && t < 7.35) scrap(cuts[0], y);
+    if (i === 1 && src === 0 && t < 7.3) scrap(cuts[0], y);
     if (i !== 1 || !src) {
       box(
         x + 6,
@@ -327,10 +327,11 @@ export const cursor = (t) =>
     [12.33, 678],
     [12.58, 491],
     [15.47, 649],
-    [20.1, 779],
+    [20.1, 712],
+    [21, 748],
     [21.66, 766],
-    [21.73, 104],
-    [22.48, 708],
+    [22.48, 798],
+    [23.3, 824],
     [23.9, 842],
     [24.26, 842],
   ]);
@@ -379,7 +380,7 @@ export function timeline(t) {
   const g = gap(t);
   for (let i = 0; i < 4; i++) {
     let k = ease(t, pickup[i] + 0.28, pickup[i] + 0.45);
-    if (i === 1 && t >= 7.35) {
+    if (i === 1 && t >= 7.3) {
       tile(i, 270, 128, t);
       tile(i, 526 - g, 74, t, 256);
     } else if (k > 0) tile(i, clips[i] - (i >= 2 ? g : 0), widths[i] * k, t);

@@ -74,6 +74,68 @@ function outOfFocus(t) {
     0,
   );
 }
+// RGB channel split: render the painting once offscreen, tint two copies
+// red / cyan, then recombine them offset in opposite directions. The subject
+// itself fringes and ghosts; there are no horizontal slice strips.
+let splitCanvases;
+function channelSplit(t, id, k) {
+  if (!splitCanvases)
+    splitCanvases = [0, 1, 2].map(() => {
+      let el = document.createElement("canvas");
+      el.width = 180;
+      el.height = 274;
+      return el;
+    });
+  let [base, redCopy, cyanCopy] = splitCanvases,
+    old = c;
+  bind(base.getContext("2d"));
+  c.clearRect(0, 0, 180, 274);
+  arts[id](t);
+  for (let [el, tint] of [
+    [redCopy, "#ff1e56"],
+    [cyanCopy, "#00e5ff"],
+  ]) {
+    let g = el.getContext("2d");
+    g.globalCompositeOperation = "source-over";
+    g.clearRect(0, 0, 180, 274);
+    g.drawImage(base, 0, 0);
+    g.globalCompositeOperation = "source-in";
+    g.fillStyle = tint;
+    g.fillRect(0, 0, 180, 274);
+    g.globalCompositeOperation = "source-over";
+  }
+  bind(old);
+  let frame = Math.floor(t * 30),
+    env = Math.sin(Math.PI * Math.min(1, Math.max(0, k))),
+    d = (2.5 + 12 * env) * (0.65 + 0.7 * rnd(frame * 3 + id)),
+    jx = (rnd(frame + 11) - 0.5) * 5 * env,
+    jy = (rnd(frame + 23) - 0.5) * 4 * env;
+  rect(0, 0, 180, 274, "#140f22");
+  c.save();
+  c.globalCompositeOperation = "screen";
+  c.globalAlpha = 0.9;
+  c.drawImage(cyanCopy, d + jx, -d * 0.38 + jy);
+  c.drawImage(redCopy, -d + jx, d * 0.34 - jy);
+  c.restore();
+  c.save();
+  c.globalAlpha = 0.94;
+  c.drawImage(base, jx * 0.4, jy * 0.4);
+  c.restore();
+  c.save();
+  c.globalCompositeOperation = "screen";
+  c.globalAlpha = 0.42 * env;
+  c.drawImage(redCopy, d * 0.55, -d * 0.2);
+  c.drawImage(cyanCopy, -d * 0.55, d * 0.22);
+  c.restore();
+  // A few chromatic crosses, split the same way, instead of scanlines.
+  for (let i = 0; i < 6; i++) {
+    let x = 14 + rnd(frame + i * 7) * 152,
+      y = 18 + rnd(frame + i * 13 + 4) * 238;
+    line(x - 5 - d * 0.4, y, x + 5 - d * 0.4, y, "#ff1e56aa", 1.6);
+    line(x - 5 + d * 0.4, y, x + 5 + d * 0.4, y, "#00e5ffaa", 1.6);
+    line(x, y - 5, x, y + 5, "#ffffffcc", 1.3);
+  }
+}
 function content(t) {
   if (t < 2.5) return;
   if (t >= 26.64) {
@@ -98,68 +160,144 @@ function content(t) {
   }
   if (t >= 5.84 && t < 7.28) return outOfFocus(t);
   if (t >= 9.63 && t < 10.13) {
+    // Full-bleed whip spin: the painting itself rotates and swells past the
+    // screen edges (its backdrop already overdraws the 180x274 box), so the
+    // ramen bowl sweeps huge across the whole phone. No shrunken card, no
+    // black surround, no concentric rings. The subject swaps at the
+    // upside-down midpoint, masked by a warm flash and a motion ghost.
     let k = u(t, 9.63, 10.13),
-      s = 0.12 + 0.88 * Math.abs(Math.cos(Math.PI * k));
-    rect(0, 0, 180, 274, "#241f32");
-    group(
-      90,
-      137,
-      () => {
-        for (let i = 1; i < 5; i++) {
-          c.beginPath();
-          c.arc(0, 0, i * 26 + 10, 0, 4);
-          c.strokeStyle = "#f9e19499";
-          c.lineWidth = 1.4;
-          c.stroke();
-        }
-        crop(-90 * s, -137 * s, 180 * s, 274 * s, 4, () =>
-          group(-90 * s, -137 * s, () => arts[k < 0.5 ? 0 : 1](t), 0, s),
-        );
-      },
-      k * 2 * Math.PI,
-    );
+      spin = k * k * (3 - 2 * k),
+      angle = -2 * Math.PI * spin,
+      swell = Math.sin(Math.PI * k),
+      s = 1 + 0.52 * swell,
+      id = spin < 0.5 ? 0 : 1,
+      cx = 90 + 13 * Math.sin(2 * Math.PI * k),
+      cy = 137 - 11 * swell,
+      paint = (a, sc, alpha) =>
+        group(cx, cy, () => group(-90, -137, () => arts[id](t)), a, sc, sc, alpha);
+    paint(angle + 0.34 * swell, s * 0.97, 0.16 * swell);
+    paint(angle, s, 1);
+    // Radial speed streaks near the edges, turning with the spin.
+    for (let i = 0; i < 14; i++) {
+      let a = angle + (i / 14) * 2 * Math.PI,
+        r0 = 104 + 22 * rnd(i + 3);
+      line(
+        90 + Math.cos(a) * r0,
+        137 + Math.sin(a) * r0 * 1.35,
+        90 + Math.cos(a) * (r0 + 34 * swell),
+        137 + Math.sin(a) * (r0 + 34 * swell) * 1.35,
+        "rgba(255,226,160," + 0.3 * swell + ")",
+        2.2,
+      );
+    }
+    if (swell > 0.55)
+      rect(0, 0, 180, 274, "rgba(255,214,150," + 0.16 * (swell - 0.55) + ")");
     return;
   }
   if (t >= 10.86 && t < 11.2) {
+    // One big diagonal page turn, top-left to bottom-right. The fold line
+    // (x + y = F) sweeps the whole screen; behind it the paper's back is a
+    // wide curved band that covers most of the phone at mid-turn, with a
+    // curl highlight at the fold, a shaded far edge, bleed-through print,
+    // and soft cast shadows on both the revealed dog and the flat page.
     let k = ease(t, 10.86, 11.2),
-      D = 466 * (1 - k),
-      a = Math.max(0, D - 274),
-      b = Math.min(180, D);
-    arts[2](t);
+      F = -14 + 484 * k,
+      w = 208 * Math.sin(Math.PI * Math.min(1, k * 1.04)),
+      bow = 17 * Math.sin(Math.PI * k),
+      band = (hi, lo, bowHi, bowLo) => {
+        c.beginPath();
+        c.moveTo(hi, 0);
+        c.quadraticCurveTo(hi / 2 + bowHi, hi / 2 + bowHi, 0, hi);
+        c.lineTo(0, lo);
+        c.quadraticCurveTo(lo / 2 - bowLo, lo / 2 - bowLo, lo, 0);
+        c.closePath();
+      };
+    arts[1](t);
+    // Cast shadow of the lifted sheet onto the revealed painting.
+    if (w > 4) {
+      let g = c.createLinearGradient(
+        (F - w) / 2,
+        (F - w) / 2,
+        (F - w - 52) / 2,
+        (F - w - 52) / 2,
+      );
+      g.addColorStop(0, "rgba(43,26,12,0.44)");
+      g.addColorStop(1, "rgba(43,26,12,0)");
+      band(F - w, F - w - 52, -bow * 1.5, -bow * 1.5);
+      c.fillStyle = g;
+      c.fill();
+    }
+    // The still-flat part of the old page, beyond the fold.
     c.save();
     c.beginPath();
-    c.moveTo(0, 0);
-    c.lineTo(D, 0);
-    c.lineTo(0, D);
+    c.moveTo(F, 0);
+    c.quadraticCurveTo(F / 2 + bow, F / 2 + bow, 0, F);
+    c.lineTo(0, 330);
+    c.lineTo(280, 330);
+    c.lineTo(280, 0);
     c.closePath();
     c.clip();
-    arts[1](t);
-    const g = c.createLinearGradient(D / 2 - 44, D / 2 - 44, D / 2, D / 2);
-    g.addColorStop(0, "#c5ab80");
-    g.addColorStop(0.56, "#fffef7");
-    g.addColorStop(1, "#fff");
-    c.beginPath();
-    c.moveTo(a, D - a);
-    c.quadraticCurveTo(a - 10, D - b - 10, b, D - b);
-    c.lineTo(a, D - a);
-    c.fillStyle = g;
-    c.shadowBlur = 9;
-    c.shadowColor = "#28190b";
+    arts[2](t);
+    // Fold shadow falling back onto the flat page.
+    let gs = c.createLinearGradient(F / 2, F / 2, (F + 40) / 2, (F + 40) / 2);
+    gs.addColorStop(0, "rgba(43,26,12,0.38)");
+    gs.addColorStop(1, "rgba(43,26,12,0)");
+    band(F + 40, F, bow, -bow);
+    c.fillStyle = gs;
     c.fill();
-    c.lineWidth = 1;
-    c.strokeStyle = ink;
-    c.stroke();
     c.restore();
+    // The paper back: large, curved, graded from curl highlight to shade.
+    if (w > 2) {
+      let g = c.createLinearGradient(F / 2, F / 2, (F - w) / 2, (F - w) / 2);
+      g.addColorStop(0, "#fff9ea");
+      g.addColorStop(0.16, "#f6e7c6");
+      g.addColorStop(0.52, "#ecd7ae");
+      g.addColorStop(0.84, "#cda878");
+      g.addColorStop(1, "#a87e50");
+      c.save();
+      c.shadowBlur = 20;
+      c.shadowColor = "rgba(40,22,8,0.55)";
+      c.shadowOffsetX = -7;
+      c.shadowOffsetY = -7;
+      band(F, F - w, bow, bow * 1.6);
+      c.fillStyle = g;
+      c.fill();
+      c.restore();
+      c.save();
+      band(F, F - w, bow, bow * 1.6);
+      c.clip();
+      // Creases running with the curl, and mirrored bleed-through print.
+      for (let i = 1; i < 5; i++) {
+        let d = F - (w * i) / 5;
+        line(d, 0, 0, d, "rgba(150,112,66,0.20)", 5);
+      }
+      group(
+        F / 2 - w / 4,
+        F / 2 - w / 4,
+        () => label("拉面", 0, 0, 46, "rgba(179,84,63,0.20)", "center", "Bold"),
+        -Math.PI / 4,
+        -1,
+        1,
+      );
+      c.restore();
+      band(F, F - w, bow, bow * 1.6);
+      c.lineWidth = 1.6;
+      c.strokeStyle = "rgba(122,90,52,0.75)";
+      c.stroke();
+      // Bright paper-thickness edge right on the fold.
+      c.beginPath();
+      c.moveTo(F, 0);
+      c.quadraticCurveTo(F / 2 + bow, F / 2 + bow, 0, F);
+      c.lineWidth = 2.6;
+      c.strokeStyle = "rgba(255,252,240,0.9)";
+      c.stroke();
+    }
     return;
   }
   if ((t >= 11.67 && t < 12.01) || (t > 14.1 && t < 14.23)) {
-    for (let j = 0; j < 9; j++)
-      crop(0, j * 31, 180, 32, 0, () =>
-        group((rnd(j + Math.floor(t * 30)) - 0.5) * 34, 0, () => {
-          arts[t < 11.83 || t > 14 ? 2 : 3](t);
-          rect(-60, 0, 300, 280, j % 2 ? "#00fffb29" : "#ff165034");
-        }),
-      );
+    let k =
+      t < 13 ? u(t, 11.67, 12.01) : u(t, 14.1, 14.23);
+    channelSplit(t, t < 11.83 || t > 14 ? 2 : 3, k);
     return;
   }
   let id =

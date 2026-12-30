@@ -19,7 +19,7 @@ fs.mkdirSync('out/audit',{recursive:true});
 fs.writeFileSync('out/audit/events.json',JSON.stringify(events,null,2));
 fs.writeFileSync('out/audit/events.csv','\ufeff'+csv([Object.keys(events[0]),...events.map(Object.values)]));
 const trace=[['f','t','cameraX','cameraY','z','actorX','footY','rot','sx','sy','face','spec','handX','handY','screenHandX','screenHandY','knifeX','knifeY','cursorX','gap','keyY','flashX','satX','zoomX','bindId','errorPx']];
-const spans=[[16.08,16.72],[16.99,18.64],[18.94,19.41],[21.42,21.57],[24,24.19],[5.1,5.51]];
+const spans=[[16.02,16.38],[16.55,18.58],[18.78,19.41],[21.42,21.57],[24,24.35],[5.1,5.51]];
 const counts=spans.map(()=>0);
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const empty=[null,null];
@@ -37,9 +37,9 @@ for(let f=0;f<900;f++){
    assert.ok(err<1e-5,'Contact error '+err+' at '+f);
  }
  let knife=empty;
- if(t>=6.12&&t<7.36){
+ if(t>=6.12&&t<7.58){
    knife=r.knife(t);
-   const [x,y]=knife,angle=.56;
+   const [x,y]=knife,angle=r.knifeAngle?r.knifeAngle(t):.56;
    const grip=[x-32*Math.cos(angle)+2*Math.sin(angle),y-32*Math.sin(angle)-2*Math.cos(angle)];
    maxGrip=Math.max(maxGrip,dist(grip,h));
  }

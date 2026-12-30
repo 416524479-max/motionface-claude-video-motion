@@ -229,21 +229,24 @@ function dog(t) {
     ]) +
     0.035 * Math.sin(t * 5);
   if (t > 27) r = 0.23 * Math.sin((t - 28) * 8);
+  // Asymmetric head tilt: the whole head leans harder and shifts toward the
+  // lean, the left ear flops while the right stays perked, and the eye on
+  // the raised side winks. Nothing about the face is mirrored any more.
   group(
-    90,
-    132 + 2 * Math.sin(t * 6),
+    90 + r * 20,
+    132 + 2 * Math.sin(t * 6) + Math.abs(r) * 7,
     () => {
       for (let s of [-1, 1])
         group(
-          0,
-          0,
+          s * 4,
+          s < 0 ? 3 : -2,
           () => {
             path("M25 -37 L54 -72 Q63 -61 60 -15Z", fur, ink, 2.4);
             path("M35 -38 L53 -61 L56 -26Z", "#ef9b97", null);
           },
-          0,
+          s < 0 ? -0.36 + r * 0.5 : -0.07 + r * 0.25,
           s,
-          1,
+          s < 0 ? 0.82 : 1.08,
         );
       path(
         "M-60 5 C-61 -29 -41 -53 0 -53 Q60 -53 61 4 Q62 54 0 54 Q-59 54 -60 5Z",
@@ -257,45 +260,93 @@ function dog(t) {
         null,
       );
       for (let s of [-1, 1]) {
-        dot(s * 22, -24, 6, sheet, null, 0, 3.5);
-        dot(s * 36, 14, 8, "#f99e99", null, 0, 4.5);
-        if (t < 13.8 || t > 28.12 || Math.sin(t * 10) > 0.96)
-          group(s * 22, -5, () => path("M-5 2 Q0 -6 5 2", null, ink, 2.8));
+        // Brow spots and blush differ per side; the eye on the side the
+        // head tips away from squeezes into a wink arc.
+        dot(s * 22, s < 0 ? -21 : -26, s < 0 ? 5 : 6.5, sheet, null, 0, 3.5);
+        dot(s * 37, s < 0 ? 16 : 12, s < 0 ? 10 : 6.5, "#f99e99", null, 0, 4.5);
+        let wink = (r > 0.07 && s < 0) || (r < -0.07 && s > 0);
+        if (wink || t < 13.8 || t > 28.12 || Math.sin(t * 10) > 0.96)
+          group(
+            s * 22,
+            s < 0 ? -3 : -6,
+            () => path("M-6 2 Q0 -7 6 1", null, ink, 2.9),
+            s * 0.14,
+          );
         else {
-          dot(s * 22, -4, 4, ink);
+          dot(s * 22, -4, 4.2, ink, null, 0, 5);
           dot(s * 22 - 1, -6, 1.45, sheet);
         }
       }
-      path("M-6 10 Q0 7 6 10 Q5 15 0 16 Q-5 15 -6 10Z", ink);
-      if (t < 13.8 || t > 27) path("M-5 22 Q0 36 6 22Z", "#fa8f99", ink, 1.5);
-      path("M0 14 V20 Q-4 27 -10 20 M0 20 Q5 27 11 20", null, ink, 2.3);
+      // Muzzle drifts a touch against the lean, tongue lolling off-centre.
+      group(-r * 9, 0, () => {
+        path("M-6 10 Q0 7 6 10 Q5 15 0 16 Q-5 15 -6 10Z", ink);
+        if (t < 13.8 || t > 27)
+          path("M-2 22 Q3 37 9 22Z", "#fa8f99", ink, 1.5);
+        path("M0 14 V20 Q-4 27 -10 20 M0 20 Q5 27 11 20", null, ink, 2.3);
+      });
     },
-    r,
+    r * 1.3,
   );
 }
 function disco(t) {
-  let beat = (t * 2) % 1,
-    k = arc(beat),
-    b = Math.sin(t * 6.283),
-    jump = arc(u(beat, 0.15, 0.9));
-  rect(-220, -70, 620, 440, grad(0, 192, "#4b4b88", "#9069a5", "#dc8eaf"));
+  // Weight shifts left-right once a second; the leg opposite the lean kicks
+  // out while the planted leg bends under the body, arms counter-swing.
+  // At the ending (t > 26.4) the stage deepens: horizon rises, the ball
+  // shrinks away, and the dancer performs smaller inside a larger room.
+  let sway = Math.sin(t * 6.283),
+    lift = { "-1": Math.max(0, sway), "1": Math.max(0, -sway) },
+    depth = ease(t, 26.35, 27.1),
+    horizon = 185 - 19 * depth,
+    ballY = 43 - 9 * depth,
+    ballR = 18 - 5.5 * depth,
+    charS = 1 - 0.37 * depth,
+    charX = 90 + 11 * sway * (1 - 0.35 * depth) - 5 * depth,
+    charY = 169 - 15 * depth - 5 * Math.abs(Math.cos(t * 6.283));
+  rect(-220, -70, 620, 440, grad(0, 200, "#3d3d78", "#7d5f9e", "#c97f9f"));
+  // Back wall: a soft arch of light behind the dancer, dark side wings.
+  glow(90, horizon - 62, 128, "#ffd9ec30");
+  glow(90, horizon - 40, 74, "#ffe9c93d");
+  path(
+    "M-220 -70 L16 -70 L44 " + horizon + " L-220 " + horizon + "Z",
+    "#2b2952b8",
+    null,
+  );
+  path(
+    "M400 -70 L164 -70 L136 " + horizon + " L400 " + horizon + "Z",
+    "#2b2952b8",
+    null,
+  );
+  // Beams: nested triangles with a fading gradient, so edges diffuse
+  // instead of cutting, and the light dies before it hits the floor.
   for (let i = 0; i < 6; i++) {
+    let rgb = i % 2 ? "255,178,226" : "140,200,255";
     group(
-      91,
-      41,
-      () =>
-        path("M0 0 L-49 243 L49 243Z", i % 2 ? "#ffbcec26" : "#99ccff26", null),
-      (i - 2.5) * 0.51 + b * 0.18,
+      90,
+      ballY,
+      () => {
+        for (let [w, a] of [
+          [54, 0.07],
+          [37, 0.09],
+          [21, 0.12],
+        ]) {
+          let g = c.createLinearGradient(0, 0, 0, 252);
+          g.addColorStop(0, "rgba(" + rgb + "," + a * 2.6 + ")");
+          g.addColorStop(0.55, "rgba(" + rgb + "," + a + ")");
+          g.addColorStop(1, "rgba(" + rgb + ",0)");
+          path("M0 0 L" + -w + " 252 L" + w + " 252Z", g, null);
+        }
+      },
+      (i - 2.5) * 0.47 + sway * 0.1,
     );
   }
-  rect(-220, 185, 620, 120, "#302942");
-  line(-200, 185, 400, 185, ink, 2);
-  for (let j = 0; j < 7; j++)
+  rect(-220, horizon, 620, 320 - horizon, "#2c2747");
+  line(-200, horizon, 400, horizon, ink, 2);
+  for (let j = 0; j < 8; j++)
     for (let i = -14; i < 14; i++) {
-      let y = 185 + j * j * 2.05,
-        Y = 185 + (j + 1) ** 2 * 2.05,
-        w = 12 + (y - 185) * 0.37,
-        W = 12 + (Y - 185) * 0.37;
+      let y = horizon + j * j * 2.05 * (1 + 0.3 * depth),
+        Y = horizon + (j + 1) ** 2 * 2.05 * (1 + 0.3 * depth),
+        w = 12 + (y - horizon) * 0.37,
+        W = 12 + (Y - horizon) * 0.37;
       c.beginPath();
       c.moveTo(90 + i * w, y);
       c.lineTo(90 + (i + 1) * w, y);
@@ -314,66 +365,117 @@ function disco(t) {
       ][(i + 14 + 3 * j + Math.floor(t * 4)) % 8];
       c.fill();
     }
+  // Floor falls off into darkness front and back; a warm pool of light
+  // sits where the beams land, under the dancer.
   rect(
     -220,
-    185,
+    horizon,
     620,
-    120,
-    grad(185, 99, "#251d43a9", "#34234c18", "#261d4888"),
+    320 - horizon,
+    grad(horizon, 110, "#251d43b3", "#34234c14", "#1d1538a6"),
   );
-  for (let i = 0; i < 12; i++) {
-    let a = t * 2 + i;
+  group(90, horizon + 44, () => glow(0, 0, 86, "#ffd9ec3d"), 0, 1, 0.34);
+  group(charX, horizon + 52, () => glow(0, 0, 58, "#ffe2b845"), 0, 1, 0.3);
+  // Drifting haze: fewer, larger, fainter glows than before.
+  for (let i = 0; i < 9; i++) {
+    let a = t * 1.4 + i;
     glow(
-      rnd(i) * 220 - 20 + Math.sin(a) * 18,
-      rnd(i + 96) * 238 + 31,
-      14 + rnd(i) * 21,
-      i % 2 ? "#fff5e545" : "#82e0ff57",
+      rnd(i) * 220 - 20 + Math.sin(a) * 16,
+      rnd(i + 96) * 210 + 34,
+      26 + rnd(i) * 30,
+      i % 2 ? "#fff5e52b" : "#82e0ff33",
     );
   }
-  line(90, 0, 90, 29, ink, 2);
-  dot(90, 43, 18, grad(23, 38, "#faf7ff", "#a698de", "#736bbb"), ink, 2);
-  crop(72, 26, 36, 34, 17, () => {
-    for (let i = 0; i < 6; i++)
-      for (let j = -1; j < 6; j++)
-        rect(
-          72 + j * 7 + ((t * 23) % 7),
-          26 + i * 6,
-          6.5,
-          5.6,
-          ["#ffdb7e", "#fdf7fe", "#ffffff91", "#aaafff", "#e6d6ee", "#817aac"][
-            Math.floor(rnd(i * 6 + j) * 6)
-          ],
-        );
+  line(90, -6, 90, ballY - ballR, ink, 2);
+  group(90, ballY, () => {
+    dot(0, 0, ballR, grad(-ballR, ballR * 2, "#faf7ff", "#a698de", "#736bbb"), ink, 2);
+    crop(-ballR, -ballR, ballR * 2, ballR * 2, ballR, () => {
+      let cell = ballR / 2.6;
+      for (let i = 0; i < 6; i++)
+        for (let j = -1; j < 6; j++)
+          rect(
+            -ballR + j * cell + ((t * 23) % cell),
+            -ballR + i * cell,
+            cell - 0.5,
+            cell - 0.6,
+            ["#ffdb7e", "#fdf7fe", "#ffffff91", "#aaafff", "#e6d6ee", "#817aac"][
+              Math.floor(rnd(i * 6 + j) * 6)
+            ],
+          );
+    });
+    dot(0, 0, ballR, null, ink, 2);
   });
-  dot(90, 43, 18, null, ink, 2);
-  glow(85, 36, 18, "#fffbdecb");
+  glow(85, ballY - 7, ballR, "#fffbdea8");
   for (let i = 0; i < 12; i++)
     star(
       7 + rnd(i + 19) * 165,
-      32 + rnd(i + 42) * 183,
+      30 + rnd(i + 42) * 170,
       2 + 5 * (0.5 + 0.5 * Math.sin(t * 7 + i)),
       i % 2 ? sheet : gold,
     );
-  dot(90, 216, 49, "#211b435c", null, 0, 8);
+  // Contact shadow and a smear of reflected colour on the floor.
+  dot(charX, charY + 57 * charS, 47 * charS, "#1d173d66", null, 0, 8.5 * charS);
   group(
-    90 + 6 * b,
-    179 - 20 * jump,
+    charX,
+    charY + 60 * charS,
+    () => glow(0, 0, 40 * charS, "#e4917240"),
+    0,
+    1,
+    0.26,
+  );
+  group(
+    charX,
+    charY,
     () => {
-      for (let s of [-1, 1])
-        arm(s * 35, 0, s * (62 + 8 * b), -23 - 24 * k - 13 * b * s, 15, 5);
-      brick("joy", 0, false);
+      // Legs first, behind the body: planted leg bent under the weight,
+      // free leg kicked out sideways and up, alternating every half cycle.
+      for (let s of [-1, 1]) {
+        let up = lift[s],
+          hipX = s * 17,
+          kneeX = s * (25 + 21 * up),
+          kneeY = 41 - 15 * up,
+          footX = s * (23 + 36 * up),
+          footY = 55 - 37 * up * up;
+        let leg =
+          "M" + hipX + " 23 L" + kneeX + " " + kneeY + " L" + footX + " " + footY;
+        path(leg, null, ink, 13.5);
+        path(leg, null, "#b35948", 9.5);
+        path(leg, null, "#e4917255", 3);
+        group(
+          footX,
+          footY,
+          () => {
+            box(-11, -5, 24, 11, 4, "#f2e7d5", ink, 1.8);
+            line(s * 6, -5, s * 6, 6, "#c96a55", 2.4);
+          },
+          s * up * 0.55 - 0.06,
+        );
+        if (up > 0.55)
+          group(footX + s * 13, footY - 9, () => star(0, 0, 6, gold), 0, 1, 1, up);
+      }
+      // Arms counter-swing against the lean: one thrown up, one down-out.
+      for (let s of [-1, 1]) {
+        let up = 0.5 - 0.5 * s * sway;
+        arm(s * 34, -2, s * (55 + 11 * up), 15 - 60 * up, 15 - 24 * up, 5);
+      }
+      brick("joy", 0, false, false);
     },
-    b * 0.1,
-    0.97 + 0.1 * Math.cos(beat * 6.28),
-    0.96 + 0.12 * jump,
+    sway * 0.16,
+    charS * (0.98 + 0.05 * Math.abs(sway)),
+    charS * (1.01 - 0.05 * Math.abs(sway)),
   );
   for (let i = 0; i < 3; i++)
     star(
       41 + i * 47,
-      189 + 13 * Math.sin(t * 5 + i),
+      horizon + 16 + 13 * Math.sin(t * 5 + i),
       4 + 3 * Math.cos(i + t * 6),
       gold,
     );
+  // Vignette to close the room in around the stage.
+  let v = c.createRadialGradient(90, 128, 92, 90, 140, 238);
+  v.addColorStop(0, "rgba(18,10,38,0)");
+  v.addColorStop(1, "rgba(18,10,38," + (0.3 + 0.16 * depth) + ")");
+  rect(-220, -70, 620, 440, v);
 }
 export const arts = [night, noodles, dog, disco];
 export function headline(t) {
@@ -384,10 +486,17 @@ export function headline(t) {
     else if (t < 14.17) text = "前方高能预敬";
     else if (t < 14.53) text = "前方高能预";
   }
-  pop(text, 90, 197, 26, "#ffcf58", -0.012);
+  // Subtitle banner spanning the full phone width, type sized so the six
+  // characters run edge to edge.
+  rect(0, 186, 180, 40, grad(186, 40, "#241a3800", "#241a38d9", "#241a3800"));
+  line(0, 189, 180, 189, "#ffcf5866", 1.6);
+  line(0, 223, 180, 223, "#ffcf5866", 1.6);
+  let pulse =
+    t >= 13.72 && t < 14.4 ? 1 + 0.05 * Math.exp(-7 * (t - 13.72)) : 1;
+  pop(text, 90, 206, 29, "#ffcf58", -0.012, 0.98 * pulse);
   if (t >= 13.72 && t < 14.17)
     path(
-      "M142 213 l4 -3 l4 3 l4 -3 l4 3 l4 -3 l4 3 l4 -3",
+      "M146 222 l4 -3 l4 3 l4 -3 l4 3 l4 -3 l4 3",
       null,
       "#dc3e40",
       2.6,
