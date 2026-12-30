@@ -1,0 +1,20 @@
+{
+  "name": "motionface-claude-video-motion",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts ClaudeVideoMotion out/video.mp4",
+    "still": "remotion still src/index.ts ClaudeVideoMotion out/still.png --frame=450"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.552",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.552"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.1",
+    "typescript": "5.9.3"
+  }
+}
