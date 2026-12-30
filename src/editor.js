@@ -63,7 +63,8 @@ export function top(t) {
   const a = t >= 24.16 && t < 26;
   let k = keys(t, [
     [24.16, 0.01],
-    [24.5, 0.93],
+    [24.3, 0.67],
+    [24.55, 0.93],
     [25, 0.99],
     [25.43, 0.9999],
     [25.7, 0.99999],
@@ -102,7 +103,7 @@ export function top(t) {
       );
     },
     0,
-    t >= 24 && t < 24.16 ? 0.93 : 1,
+    t >= 24 && t < 24.35 ? 0.93 : 1,
   );
 }
 function symbol(i) {
@@ -242,7 +243,7 @@ export function controls(t) {
       hot = i === 1 && a[i] > 0.97;
     let val = [
       Math.round(a[0] * 100) + "%",
-      hot ? "爆表!!" : Math.round(100 + (a[1] - 0.33) * 187.5) + "%",
+      hot ? "爆表!!" : Math.round(100 + (a[1] - 0.33) * 298.5) + "%",
       Math.round(a[2] * 100) + "%",
       "1.0x",
     ][i];

@@ -134,8 +134,8 @@ function reveal(t, a, b, x, y, w, h, fn) {
 function waste(t) {
   if (t > 5.85 && t < 6.53) speech("这段在发呆 zzz", 459, 430, 18);
   for (let i = 0; i < 2; i++) {
-    let a = 6.46 + i * 0.46,
-      k = u(t, a, a + 0.22);
+    let a = 6.46 + i * 0.45,
+      k = u(t, a, a + 0.12);
     if (k > 0) {
       let x = cuts[i],
         y = 407 + 122 * k;
