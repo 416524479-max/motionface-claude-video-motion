@@ -1,20 +1,18 @@
 {
-  "name": "motionface-claude-video-motion",
+  "name": "motionface-paper-cut",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "start": "remotion studio src/index.ts",
-    "render": "remotion render src/index.ts ClaudeVideoMotion out/video.mp4",
-    "still": "remotion still src/index.ts ClaudeVideoMotion out/still.png --frame=450"
+    "start": "remotion studio src/index.jsx",
+    "render": "remotion render src/index.jsx MotionFace out/motionface.mp4 --concurrency=4 --crf=16 --image-format=jpeg --jpeg-quality=96",
+    "still": "remotion still src/index.jsx MotionFace out/still.png",
+    "test": "node --test"
   },
   "dependencies": {
     "@remotion/cli": "4.0.552",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "remotion": "4.0.552"
-  },
-  "devDependencies": {
-    "@types/react": "19.3.1",
-    "typescript": "5.9.3"
+    "remotion": "4.0.552",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
   }
 }
